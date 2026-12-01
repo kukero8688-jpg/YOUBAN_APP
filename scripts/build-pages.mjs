@@ -65,6 +65,7 @@ function rewrite(directory) {
         .replaceAll('src="/"', `src="${basePath}/"`)
         .replaceAll("src='/'", `src='${basePath}/'`)
         .replaceAll('src=`/`', `src=\`${basePath}/\``)
+        .replace(/((?:href|src)\s*[:=]\s*["'`])\/(?!\/|YOUBAN_APP(?:\/|["'`]))/g, `$1${basePath}/`)
         .replace(/url\((\/)(?!\/|YOUBAN_APP\/)/g, `url(${basePath}$1`);
     });
     writeFileSync(path, prefixed);
