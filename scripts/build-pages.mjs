@@ -24,6 +24,21 @@ function findRoutes(directory, relativePath = '') {
 
 const routes = findRoutes(output).filter(Boolean);
 
+function preserveRouterTable(text, callback) {
+  const routerTables = [];
+  const pattern = /([0-9a-f]+:T[0-9a-f]+,window\.__routers__=.*?)(?=\\n|\n|$)/gs;
+  const protectedText = text.replace(pattern, (match) => {
+    const marker = `__YOUBAN_ROUTER_TABLE_${routerTables.length}__`;
+    routerTables.push([marker, match]);
+    return marker;
+  });
+  let result = callback(protectedText);
+  for (const [marker, routerTable] of routerTables) {
+    result = result.replace(marker, routerTable);
+  }
+  return result;
+}
+
 function rewrite(directory) {
   for (const entry of readdirSync(directory)) {
     const path = join(directory, entry);
@@ -34,19 +49,24 @@ function rewrite(directory) {
 
     if (!/\.(?:css|html|js|txt)$/.test(entry)) continue;
     let prefixed = readFileSync(path, 'utf8').replaceAll('/_next/', `${basePath}/_next/`);
-    for (const route of routes) {
-      for (const quote of ['"', "'"]) {
-        prefixed = prefixed.replaceAll(`${quote}${route}`, `${quote}${basePath}${route}`);
+    prefixed = preserveRouterTable(prefixed, (text) => {
+      for (const route of routes) {
+        for (const quote of ['"', "'", '`']) {
+          text = text.replaceAll(`${quote}${route}`, `${quote}${basePath}${route}`);
+        }
       }
-    }
-    prefixed = prefixed
-      .replaceAll('"/favicon.ico"', `"/YOUBAN_APP/favicon.ico"`)
-      .replaceAll("'/favicon.ico'", `'/YOUBAN_APP/favicon.ico'`)
-      .replaceAll('href="/"', `href="${basePath}/"`)
-      .replaceAll("href='/'", `href='${basePath}/'`)
-      .replaceAll('src="/"', `src="${basePath}/"`)
-      .replaceAll("src='/'", `src='${basePath}/'`)
-      .replace(/url\((\/)(?!\/|YOUBAN_APP\/)/g, `url(${basePath}$1`);
+      return text
+        .replaceAll('"/favicon.ico"', `"/YOUBAN_APP/favicon.ico"`)
+        .replaceAll("'/favicon.ico'", `'/YOUBAN_APP/favicon.ico'`)
+        .replaceAll('`/favicon.ico`', '`/YOUBAN_APP/favicon.ico`')
+        .replaceAll('href="/"', `href="${basePath}/"`)
+        .replaceAll("href='/'", `href='${basePath}/'`)
+        .replaceAll('href=`/`', `href=\`${basePath}/\``)
+        .replaceAll('src="/"', `src="${basePath}/"`)
+        .replaceAll("src='/'", `src='${basePath}/'`)
+        .replaceAll('src=`/`', `src=\`${basePath}/\``)
+        .replace(/url\((\/)(?!\/|YOUBAN_APP\/)/g, `url(${basePath}$1`);
+    });
     writeFileSync(path, prefixed);
   }
 }
